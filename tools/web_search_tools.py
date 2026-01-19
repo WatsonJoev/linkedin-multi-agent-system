@@ -3,7 +3,7 @@
 import os
 import json
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 from langchain_core.tools import tool
 
 # Try to import requests, handle if not available
@@ -13,6 +13,43 @@ try:
 except ImportError:
     REQUESTS_AVAILABLE = False
 
+# Helper to parse date from snippets or URLs if possible (simple heuristics)
+def post_is_recent(snippet: str, url: str, days: int = 1) -> bool:
+    """Attempt to guess if a result is from today or yesterday."""
+    if not snippet and not url:
+        return False
+
+    today = datetime.now()
+    yesterday = today - timedelta(days=1)
+
+    snippet_lower = snippet.lower()
+    for word in ['today', 'just now']:
+        if word in snippet_lower:
+            return True
+    for word in ['yesterday']:
+        if word in snippet_lower:
+            return True
+    # Look for month/day or yyyy-mm-dd in snippet or url
+    possible_fields = [snippet_lower, url.lower()]
+    formats = [
+        "%B %d, %Y",  # June 7, 2024
+        "%b %d, %Y",  # Jun 7, 2024
+        "%Y-%m-%d",   # 2024-06-07
+        "%d %B %Y",   # 7 June 2024
+        "%Y/%m/%d",   # 2024/06/07
+    ]
+    for field in possible_fields:
+        for fmt in formats:
+            for x in range(0, 2):
+                dt = today - timedelta(days=x)
+                candidates = [
+                    dt.strftime(fmt),
+                    dt.strftime(fmt.replace("%Y", "%y")),  # try short year
+                ]
+                for candidate in candidates:
+                    if candidate.lower() in field:
+                        return True
+    return False
 
 # Leading AI companies and their blog/news sources
 AI_COMPANIES = {
@@ -57,11 +94,9 @@ AI_COMPANIES = {
 def search_with_duckduckgo(query: str, max_results: int = 5) -> List[Dict[str, str]]:
     """
     Search using DuckDuckGo HTML (no API key required).
-    
     Args:
         query: Search query
         max_results: Maximum results to return
-        
     Returns:
         List of search results
     """
@@ -169,14 +204,14 @@ def get_trending_topics_mock() -> List[Dict[str, Any]]:
 @tool
 def search_ai_trends(company: str = "all") -> str:
     """
-    Search for trending AI topics from leading AI companies.
+    Search for trending AI topics from leading AI companies, filtering for news/links created today or yesterday if possible.
     
     Args:
         company: Company to search ('openai', 'anthropic', 'nvidia', 'google_deepmind', 
                  'meta_ai', 'microsoft', 'huggingface', or 'all')
     
     Returns:
-        Trending AI topics and blog posts
+        Trending AI topics and blog posts (preferably as recent as today/yesterday)
     """
     results = []
     
@@ -190,15 +225,25 @@ def search_ai_trends(company: str = "all") -> str:
     
     for comp_key in companies_to_search:
         comp_info = AI_COMPANIES[comp_key]
-        search_query = f"{comp_info['search_terms'][0]} 2026 latest"
-        
-        search_results = search_with_duckduckgo(search_query, max_results=3)
-        
-        if search_results:
+        today = datetime.now().strftime('%Y-%m-%d')
+        yesterday = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
+        # Try to bias search for today's or yesterday's news
+        search_query = (
+            f"{comp_info['search_terms'][0]} news after:{yesterday}"
+        )
+        search_results = search_with_duckduckgo(search_query, max_results=6)
+        # Filter for today/yesterday using heuristics
+        filtered = [
+            r for r in search_results
+            if post_is_recent(r.get('snippet', ''), r.get('url', ''), days=1)
+        ]
+        # If nothing recent, fall back to top results
+        display_results = filtered if filtered else search_results[:3]
+        if display_results:
             results.append({
                 "company": comp_info["name"],
                 "blog_url": comp_info["blog_url"],
-                "recent_posts": search_results,
+                "recent_posts": display_results,
             })
     
     # If web search didn't work well, add mock data
@@ -217,7 +262,7 @@ TRENDING AI TOPICS (Curated from leading AI companies):
 Sources: OpenAI, Anthropic, NVIDIA, Google DeepMind, Meta AI, Microsoft, Hugging Face blogs
 """
     
-    output = "TRENDING AI TOPICS FROM LEADING COMPANIES:\n\n"
+    output = "TRENDING AI TOPICS FROM LEADING COMPANIES (Recent: Today or Yesterday if available):\n\n"
     
     for result in results:
         output += f"=== {result['company']} ===\n"
@@ -265,19 +310,32 @@ SUGGESTED LINKEDIN POST TOPICS (Based on Current AI Trends):
 def fetch_latest_ai_news() -> str:
     """
     Fetch the latest AI news and announcements from major companies.
-    Returns recent developments that make great LinkedIn content.
+    Returns recent developments that make great LinkedIn content. Filters for today and yesterday if possible.
     """
-    # Search for recent AI news
+    # Search for recent AI news, biasing for today/yesterday
+    today = datetime.now().strftime('%Y-%m-%d')
+    yesterday = (datetime.now() - timedelta(days=1)).strftime('%Y-%m-%d')
     queries = [
-        "AI news today 2026",
-        "artificial intelligence breakthrough 2026",
-        "LLM announcement 2026",
+        f"AI news after:{yesterday}",
+        f"artificial intelligence breakthrough after:{yesterday}",
+        f"LLM announcement after:{yesterday}",
     ]
     
     all_results = []
     for query in queries:
-        results = search_with_duckduckgo(query, max_results=3)
-        all_results.extend(results)
+        results = search_with_duckduckgo(query, max_results=6)
+        for r in results:
+            if post_is_recent(r.get('snippet', ''), r.get('url', ''), days=1):
+                all_results.append(r)
+    # If no news filtered by date, try regular
+    if not all_results:
+        for query in [
+            "AI news today",
+            "artificial intelligence news",
+            "LLM announcement"
+        ]:
+            results = search_with_duckduckgo(query, max_results=3)
+            all_results.extend(results)
     
     if not all_results:
         # Return curated recent topics
@@ -313,7 +371,7 @@ These topics are currently driving conversations in the AI community.
 Pick one that aligns with your expertise and audience!
 """
     
-    output = "LATEST AI NEWS:\n\n"
+    output = "LATEST AI NEWS (Today/Yesterday prioritized):\n\n"
     seen_titles = set()
     
     for result in all_results:
