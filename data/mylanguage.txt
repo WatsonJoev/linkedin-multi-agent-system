@@ -1,0 +1,80 @@
+---POST 1---
+Just shipped a new feature that took 3 weeks to build.
+
+The secret? I didn't start with code.
+
+I started with a conversation with actual users.
+
+Here's what I learned:
+→ Users don't care about your tech stack
+→ They care about solving their problems
+→ The simplest solution often wins
+
+Stop building in isolation. Start talking to people.
+
+What's one feature you built that users actually loved?
+
+---POST 2---
+I used to think more tools = more productivity.
+
+I was wrong.
+
+Last month I deleted 12 apps from my workflow.
+Result? I got MORE done, not less.
+
+The tools that stayed:
+• One note-taking app
+• One project manager
+• One communication tool
+
+Simplicity is the ultimate sophistication.
+
+What tools have you eliminated recently?
+
+---POST 3---
+Hot take: Most LinkedIn advice is terrible.
+
+"Post every day"
+"Use engagement pods"
+"Follow the algorithm"
+
+Here's what actually works:
+1. Share real experiences
+2. Help people genuinely
+3. Be consistent (not obsessive)
+
+The algorithm rewards authenticity.
+Your audience rewards value.
+
+Focus on the second one.
+
+---POST 4---
+5 years ago I couldn't code a single line.
+
+Today I lead a team of 8 engineers.
+
+What changed?
+
+I stopped trying to learn "everything"
+I started mastering ONE thing at a time.
+
+Python → Django → APIs → System Design
+
+The compound effect is real.
+
+What skill are you mastering right now?
+
+---POST 5---
+Unpopular opinion: AI won't replace developers.
+
+But developers who use AI will replace those who don't.
+
+I've been using AI assistants for 6 months.
+
+My productivity? Up 40%.
+My learning? Accelerated.
+My creativity? Enhanced.
+
+The future belongs to those who adapt.
+
+Are you adapting?
