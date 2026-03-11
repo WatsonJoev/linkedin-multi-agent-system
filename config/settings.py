@@ -24,21 +24,35 @@ class Settings:
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     
     # Default model settings
-    default_model: str = "google/gemini-2.0-flash-exp:free"
+    # Use the stable paid Gemini 2.0 Flash endpoint by default.
+    # You can override this via a DEFAULT_MODEL env var if needed.
+    default_model: str = field(
+        default_factory=lambda: os.getenv("DEFAULT_MODEL", "google/gemini-2.0-flash-001")
+    )
     default_temperature: float = 0.7
     
-    # Fallback to cheapest paid model if free model fails
-    fallback_model: str = "google/gemini-2.0-flash-001"
+    # Fallback to an alternative model if the default fails
+    fallback_model: str = field(
+        default_factory=lambda: os.getenv("FALLBACK_MODEL", "google/gemini-2.0-flash-001")
+    )
     
-    # Available models (in fallback order) - free first, then cheapest paid
-    fallback_models: list = field(default_factory=lambda: [
-        "google/gemini-2.0-flash-exp:free",  # Primary free model
-        "google/gemini-2.0-flash-001",        # Cheapest paid fallback
-    ])
+    # Available models (in fallback order)
+    # Keep this in sync with DEFAULT_MODEL / FALLBACK_MODEL env vars if you customize them.
+    fallback_models: list = field(
+        default_factory=lambda: [
+            os.getenv("DEFAULT_MODEL", "google/gemini-2.0-flash-001"),
+            os.getenv("FALLBACK_MODEL", "google/gemini-2.0-flash-001"),
+        ]
+    )
     
     # Retry settings
     max_retries: int = 2
     retry_delay_base: int = 5  # seconds
+
+    # Review loop - max iterations before approving draft
+    max_review_iterations: int = field(
+        default_factory=lambda: int(os.getenv("MAX_REVIEW_ITERATIONS", "3"))
+    )
     
     # Paths
     project_root: Path = field(default_factory=lambda: PROJECT_ROOT)

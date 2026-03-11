@@ -80,3 +80,39 @@ def generate_hooks(topic: str) -> str:
     6. Challenge conventional wisdom
     """
     return hooks
+
+
+@tool
+def suggest_hashtags(topic: str, count: int = 5) -> str:
+    """
+    Suggest relevant LinkedIn hashtags for a given topic.
+    Returns a mix of popular and niche hashtags for better reach.
+
+    Args:
+        topic: The post topic or theme
+        count: Number of hashtags to suggest (default 5)
+
+    Returns:
+        Formatted list of suggested hashtags with brief usage notes
+    """
+    from config import get_llm
+    from langchain_core.messages import HumanMessage
+
+    llm = get_llm(temperature=0.3)
+    prompt = f"""Suggest {count} relevant LinkedIn hashtags for a post about: {topic}
+
+Rules:
+- Mix popular hashtags (#AI, #Leadership) with niche ones (#MachineLearning, #ProductManagement)
+- No spaces, use CamelCase for multi-word hashtags
+- Avoid overused generic tags
+- Focus on professional/LinkedIn-appropriate tags
+
+Return format:
+1. #Hashtag1 - brief reason
+2. #Hashtag2 - brief reason
+..."""
+    try:
+        response = llm.invoke([HumanMessage(content=prompt)])
+        return response.content if hasattr(response, "content") else str(response)
+    except Exception as e:
+        return f"Could not generate hashtags: {e}. Try: #AI #Leadership #Innovation #ProfessionalDevelopment #LinkedIn"

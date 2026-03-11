@@ -7,6 +7,7 @@ from typing import List, Optional, Dict, Any
 from langchain_core.tools import BaseTool, tool
 from langchain_core.messages import HumanMessage
 
+from config import get_settings
 from .base import BaseAgent, AgentRegistry
 from tools.review_tools import get_style_samples, review_post_quality, calculate_style_match_score
 from tools.linkedin_tools import load_writing_samples
@@ -149,10 +150,10 @@ FINAL_VERDICT: (brief summary)"""
         }
     
     def generate_and_review_post(
-        self, 
-        topic: str, 
+        self,
+        topic: str,
         context: str = "",
-        max_iterations: int = 3
+        max_iterations: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Generate a post and iteratively review/improve until it matches the user's style.
@@ -165,12 +166,13 @@ FINAL_VERDICT: (brief summary)"""
         Returns:
             Dict with final content and review history
         """
+        max_iterations = max_iterations or get_settings().max_review_iterations
         history = []
         current_content = None
-        
+
         for iteration in range(max_iterations):
             print(f"\n[Master] Iteration {iteration + 1}/{max_iterations}")
-            
+
             if iteration == 0:
                 # First generation
                 print("[Master] Requesting LinkedIn agent to generate post...")
@@ -251,7 +253,7 @@ Make it sound MORE like the user's writing samples."""
     def generate_from_trending_and_review(
         self,
         company: str = "all",
-        max_iterations: int = 3
+        max_iterations: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Generate a post from trending AI topics and review until it matches style.
@@ -263,12 +265,13 @@ Make it sound MORE like the user's writing samples."""
         Returns:
             Dict with final content and review history
         """
+        max_iterations = max_iterations or get_settings().max_review_iterations
         history = []
         current_content = None
-        
+
         for iteration in range(max_iterations):
             print(f"\n[Master] Iteration {iteration + 1}/{max_iterations}")
-            
+
             if iteration == 0:
                 print(f"[Master] Fetching AI trends from: {company}")
                 print("[Master] Requesting LinkedIn agent to generate trending post...")
@@ -311,7 +314,7 @@ Make it sound MORE like the user's writing samples."""
     
     def generate_daily_post_and_review(
         self,
-        max_iterations: int = 3
+        max_iterations: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Generate today's post from AI trends and review until it matches style.
@@ -322,12 +325,13 @@ Make it sound MORE like the user's writing samples."""
         Returns:
             Dict with final content and review history
         """
+        max_iterations = max_iterations or get_settings().max_review_iterations
         history = []
         current_content = None
-        
+
         for iteration in range(max_iterations):
             print(f"\n[Master] Iteration {iteration + 1}/{max_iterations}")
-            
+
             if iteration == 0:
                 print("[Master] Getting today's suggested AI topic...")
                 print("[Master] Requesting LinkedIn agent to generate daily post...")
@@ -369,7 +373,7 @@ Make it sound MORE like the user's writing samples."""
     def improve_and_review_draft(
         self,
         draft: str,
-        max_iterations: int = 3
+        max_iterations: Optional[int] = None,
     ) -> Dict[str, Any]:
         """
         Improve a draft and review until it matches the user's style.
@@ -381,12 +385,13 @@ Make it sound MORE like the user's writing samples."""
         Returns:
             Dict with improved content and review
         """
+        max_iterations = max_iterations or get_settings().max_review_iterations
         history = []
         current_content = None
-        
+
         for iteration in range(max_iterations):
             print(f"\n[Master] Iteration {iteration + 1}/{max_iterations}")
-            
+
             if iteration == 0:
                 print("[Master] Requesting LinkedIn agent to improve draft...")
                 current_content = self._generate_with_linkedin_agent("draft", draft=draft)

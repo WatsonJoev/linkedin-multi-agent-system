@@ -1,7 +1,7 @@
 """Web search tools for fetching trending AI topics from leading companies."""
 
 import os
-import json
+import re
 from typing import List, Dict, Any, Optional
 from datetime import datetime, timedelta
 from langchain_core.tools import tool
@@ -12,6 +12,38 @@ try:
     REQUESTS_AVAILABLE = True
 except ImportError:
     REQUESTS_AVAILABLE = False
+
+# Serper API key (optional - enables better search results)
+SERPER_API_KEY = os.getenv("SERPER_API_KEY", "")
+
+
+def search_with_serper(query: str, max_results: int = 5) -> List[Dict[str, str]]:
+    """
+    Search using Serper API (Google Search). Requires SERPER_API_KEY.
+    Free tier: 2,500 queries. https://serper.dev
+    """
+    if not SERPER_API_KEY or not REQUESTS_AVAILABLE:
+        return []
+    try:
+        response = requests.post(
+            "https://google.serper.dev/search",
+            headers={"X-API-KEY": SERPER_API_KEY, "Content-Type": "application/json"},
+            json={"q": query, "num": max_results},
+            timeout=10,
+        )
+        if response.status_code != 200:
+            return []
+        data = response.json()
+        results = []
+        for item in data.get("organic", [])[:max_results]:
+            results.append({
+                "title": item.get("title", ""),
+                "url": item.get("link", ""),
+                "snippet": item.get("snippet", ""),
+            })
+        return results
+    except Exception:
+        return []
 
 # Helper to parse date from snippets or URLs if possible (simple heuristics)
 def post_is_recent(snippet: str, url: str, days: int = 1) -> bool:
@@ -91,18 +123,41 @@ AI_COMPANIES = {
 }
 
 
+def _search_web(query: str, max_results: int = 5) -> List[Dict[str, str]]:
+    """Try Serper first, then DuckDuckGo, then return empty."""
+    if SERPER_API_KEY:
+        results = search_with_serper(query, max_results)
+        if results:
+            return results
+    return search_with_duckduckgo(query, max_results)
+
+
 def search_with_duckduckgo(query: str, max_results: int = 5) -> List[Dict[str, str]]:
     """
-    Search using DuckDuckGo HTML (no API key required).
+    Search using DuckDuckGo. Tries duckduckgo-search package first, then HTML fallback.
     Args:
         query: Search query
         max_results: Maximum results to return
     Returns:
         List of search results
     """
+    # Try duckduckgo-search package first (more reliable)
+    try:
+        from duckduckgo_search import DDGS
+        with DDGS() as ddgs:
+            results = []
+            for r in ddgs.text(query, max_results=max_results):
+                results.append({"title": r.get("title", ""), "url": r.get("href", ""), "snippet": r.get("body", "")})
+            if results:
+                return results
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
     if not REQUESTS_AVAILABLE:
         return []
-    
+
     try:
         # Use DuckDuckGo HTML search
         headers = {
@@ -118,10 +173,7 @@ def search_with_duckduckgo(query: str, max_results: int = 5) -> List[Dict[str, s
         # Simple HTML parsing for results
         results = []
         html = response.text
-        
-        # Find result blocks (simplified parsing)
-        import re
-        
+
         # Extract titles and snippets
         result_pattern = r'class="result__a"[^>]*href="([^"]*)"[^>]*>([^<]*)</a>'
         snippet_pattern = r'class="result__snippet"[^>]*>([^<]*)'
@@ -231,7 +283,7 @@ def search_ai_trends(company: str = "all") -> str:
         search_query = (
             f"{comp_info['search_terms'][0]} news after:{yesterday}"
         )
-        search_results = search_with_duckduckgo(search_query, max_results=6)
+        search_results = _search_web(search_query, max_results=6)
         # Filter for today/yesterday using heuristics
         filtered = [
             r for r in search_results
@@ -323,7 +375,7 @@ def fetch_latest_ai_news() -> str:
     
     all_results = []
     for query in queries:
-        results = search_with_duckduckgo(query, max_results=6)
+        results = _search_web(query, max_results=6)
         for r in results:
             if post_is_recent(r.get('snippet', ''), r.get('url', ''), days=1):
                 all_results.append(r)
@@ -334,7 +386,7 @@ def fetch_latest_ai_news() -> str:
             "artificial intelligence news",
             "LLM announcement"
         ]:
-            results = search_with_duckduckgo(query, max_results=3)
+            results = _search_web(query, max_results=3)
             all_results.extend(results)
     
     if not all_results:

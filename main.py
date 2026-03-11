@@ -3,10 +3,17 @@ Multi-Agent System
 ==================
 Main entry point for the multi-agent system.
 Currently supports LinkedIn content writing with extensible architecture.
+
+Non-interactive usage:
+  python main.py --topic "AI agents" --source all --output outputs/
+  python main.py --daily --output outputs/
+  python main.py --trending --source openai --format md
 """
 
+import argparse
 import os
 import sys
+from pathlib import Path
 
 # Add project root to path for imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -400,5 +407,80 @@ def main():
             print("\n[!] Invalid choice. Please enter 1-3.")
 
 
+def run_non_interactive(args, master_agent: MasterAgent, output_dir: Path, fmt: str):
+    """Run a single generation task from CLI args."""
+    try:
+        if args.daily:
+            result = master_agent.generate_daily_post_and_review()
+            topic = "daily_ai_post"
+        elif args.trending:
+            source = args.source or "all"
+            result = master_agent.generate_from_trending_and_review(company=source)
+            topic = f"trending_{source}"
+        elif args.topic:
+            result = master_agent.generate_and_review_post(
+                topic=args.topic,
+                context=args.context or "",
+            )
+            topic = args.topic
+        else:
+            print("[ERROR] Specify --topic, --daily, or --trending")
+            return 1
+
+        print("\n" + "=" * 50)
+        print(f"RESULT (Approved: {result['approved']}, Iterations: {result['iterations']})")
+        print("=" * 50)
+        print(result["final_content"])
+        print("=" * 50)
+
+        out_path = Path(output_dir) if output_dir else None
+        filepath = save_result_to_file(result, topic=topic, format=fmt, output_dir=out_path)
+        print(f"\n[SAVED] Post saved to: {filepath}\n")
+        return 0
+    except RateLimitError:
+        print("[ERROR] All models rate limited. Please try again later.")
+        return 1
+    except Exception as e:
+        print(f"[ERROR] {e}")
+        return 1
+
+
+def parse_args():
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Multi-Agent LinkedIn Content Writer",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python main.py --topic "AI in healthcare"
+  python main.py --daily --output ./outputs
+  python main.py --trending --source openai --format md
+  python main.py                    # Interactive menu
+        """,
+    )
+    parser.add_argument("--topic", "-t", help="Topic for post (non-interactive)")
+    parser.add_argument("--context", "-c", help="Additional context for the post")
+    parser.add_argument("--daily", "-d", action="store_true", help="Generate today's AI topic post")
+    parser.add_argument("--trending", action="store_true", help="Generate from trending AI topics")
+    parser.add_argument(
+        "--source", "-s",
+        default="all",
+        help="Trend source: openai, anthropic, nvidia, google_deepmind, meta_ai, microsoft, huggingface, all",
+    )
+    parser.add_argument("--output", "-o", help="Output directory (default: outputs/)")
+    parser.add_argument("--format", "-f", choices=["txt", "md"], default="txt", help="Output format")
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+    if args.topic or args.daily or args.trending:
+        if not setup_api_key():
+            sys.exit(1)
+        orchestrator = get_orchestrator()
+        linkedin_agent = orchestrator.create_agent("linkedin_writer")
+        master_agent = orchestrator.create_agent("master", set_default=True)
+        master_agent.set_linkedin_agent(linkedin_agent)
+        sys.exit(run_non_interactive(args, master_agent, args.output, args.format))
+    else:
+        main()

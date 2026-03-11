@@ -4,7 +4,7 @@ from typing import List, Optional
 from langchain_core.tools import BaseTool
 
 from .base import BaseAgent, AgentRegistry
-from tools.linkedin_tools import get_writing_style, analyze_style, generate_hooks
+from tools.linkedin_tools import get_writing_style, analyze_style, generate_hooks, suggest_hashtags
 from tools.web_search_tools import (
     search_ai_trends,
     get_topic_suggestions,
@@ -23,9 +23,10 @@ class LinkedInWriterAgent(BaseAgent):
     def _get_default_tools(self) -> List[BaseTool]:
         """Get LinkedIn-specific tools including web search."""
         return [
-            get_writing_style, 
-            analyze_style, 
+            get_writing_style,
+            analyze_style,
             generate_hooks,
+            suggest_hashtags,
             search_ai_trends,
             get_topic_suggestions,
             fetch_latest_ai_news,

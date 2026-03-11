@@ -16,6 +16,8 @@ def save_post_to_file(
     review: str = "",
     source: str = "",
     iterations: int = 1,
+    format: str = "txt",
+    output_dir: Optional[Path] = None,
 ) -> str:
     """
     Save a generated post to the outputs folder as a .txt file.
@@ -31,8 +33,13 @@ def save_post_to_file(
     Returns:
         Path to the saved file
     """
+    if format == "md":
+        return save_post_to_markdown(
+            content, topic, approved, review, source, iterations, output_dir or None
+        )
     # Ensure outputs directory exists
-    OUTPUTS_DIR.mkdir(exist_ok=True)
+    out_dir = output_dir or OUTPUTS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
     
     # Create filename with timestamp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -43,7 +50,7 @@ def save_post_to_file(
     
     status = "approved" if approved else "draft"
     filename = f"{timestamp}_{clean_topic}_{status}.txt"
-    filepath = OUTPUTS_DIR / filename
+    filepath = (output_dir or OUTPUTS_DIR) / filename
     
     # Build file content
     file_content = f"""================================================================================
@@ -78,14 +85,20 @@ REVIEW NOTES
     return str(filepath)
 
 
-def save_result_to_file(result: Dict[str, Any], topic: str = "post") -> str:
+def save_result_to_file(
+    result: Dict[str, Any],
+    topic: str = "post",
+    format: str = "txt",
+    output_dir: Optional[Path] = None,
+) -> str:
     """
     Save a result dictionary from master agent to file.
-    
+
     Args:
         result: Result dict with 'final_content', 'approved', 'history', etc.
         topic: Topic description
-        
+        format: Output format - 'txt' or 'md'
+
     Returns:
         Path to saved file
     """
@@ -93,12 +106,23 @@ def save_result_to_file(result: Dict[str, Any], topic: str = "post") -> str:
     approved = result.get("approved", False)
     iterations = result.get("iterations", 1)
     source = result.get("source", "")
-    
+
     # Get last review from history
     review = ""
     if result.get("history"):
         review = result["history"][-1].get("review", "")
-    
+
+    out_dir = Path(output_dir) if output_dir else None
+    if format == "md":
+        return save_post_to_markdown(
+            content=content,
+            topic=topic,
+            approved=approved,
+            review=review,
+            source=source,
+            iterations=iterations,
+            output_dir=out_dir,
+        )
     return save_post_to_file(
         content=content,
         topic=topic,
@@ -106,6 +130,7 @@ def save_result_to_file(result: Dict[str, Any], topic: str = "post") -> str:
         review=review,
         source=source,
         iterations=iterations,
+        output_dir=out_dir,
     )
 
 
@@ -136,6 +161,57 @@ def safe_input(prompt: str, default: Optional[str] = None) -> str:
     if not result and default is not None:
         return default
     return result
+
+
+def save_post_to_markdown(
+    content: str,
+    topic: str = "post",
+    approved: bool = True,
+    review: str = "",
+    source: str = "",
+    iterations: int = 1,
+    output_dir: Optional[Path] = None,
+) -> str:
+    """
+    Save a generated post to the outputs folder as a .md file with YAML frontmatter.
+
+    Args:
+        content: The post content to save
+        topic: Topic or type of the post
+        approved: Whether the post was approved
+        review: The final review text
+        source: Source of the topic
+        iterations: Number of revision iterations
+
+    Returns:
+        Path to the saved file
+    """
+    out_dir = output_dir or OUTPUTS_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    clean_topic = "".join(c if c.isalnum() or c in " -_" else "" for c in topic)
+    clean_topic = clean_topic.replace(" ", "_")[:30]
+    status = "approved" if approved else "draft"
+    filename = f"{timestamp}_{clean_topic}_{status}.md"
+    filepath = out_dir / filename
+
+    frontmatter = f"""---
+title: LinkedIn Post - {topic}
+date: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+status: {"APPROVED" if approved else "NEEDS_REVIEW"}
+source: {source or "Manual topic"}
+iterations: {iterations}
+---
+
+"""
+    body = f"# {topic}\n\n{content}"
+    if review:
+        body += f"\n\n---\n\n## Review Notes\n\n{review}"
+
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(frontmatter + body)
+
+    return str(filepath)
 
 
 def multiline_input(prompt: str, end_marker: str = "END") -> str:

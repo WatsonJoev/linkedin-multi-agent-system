@@ -12,6 +12,9 @@ openai>=1.0.0
 # Web requests for trend searching
 requests>=2.31.0
 
+# DuckDuckGo search (fallback when Serper not configured)
+duckduckgo-search>=4.0
+
 # Environment management
 python-dotenv>=1.0.0
 
